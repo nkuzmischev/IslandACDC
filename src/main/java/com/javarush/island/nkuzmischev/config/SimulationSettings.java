@@ -33,6 +33,8 @@ public final class SimulationSettings {
     public static double hungerFraction = 0.35;
     public static double initialSatietyFraction = 0.6;
     public static double huntSatietyFraction = 0.75;
+    public static int foodSearchRadius = 8;
+    public static int predatorReproduceChancePercent = 90;
 
     public static int plantGrowthPerTick = 25;
     public static int initialPlantsMin = 80;
@@ -74,8 +76,12 @@ public final class SimulationSettings {
         if (offspringPerPair < 1) {
             throw new IllegalArgumentException("Число потомков должно быть не меньше 1.");
         }
-        if (reproduceChancePercent < 0 || reproduceChancePercent > 100) {
+        if (reproduceChancePercent < 0 || reproduceChancePercent > 100
+                || predatorReproduceChancePercent < 0 || predatorReproduceChancePercent > 100) {
             throw new IllegalArgumentException("Шанс размножения должен быть от 0 до 100.");
+        }
+        if (foodSearchRadius < 1) {
+            throw new IllegalArgumentException("Радиус поиска еды должен быть положительным.");
         }
         if (hungerFraction < 0 || hungerFraction > 1
                 || initialSatietyFraction < 0 || initialSatietyFraction > 1

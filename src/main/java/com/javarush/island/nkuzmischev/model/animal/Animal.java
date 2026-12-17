@@ -52,7 +52,11 @@ public abstract class Animal {
         if (mates < 2) {
             return;
         }
-        if (ThreadLocalRandom.current().nextInt(100) >= SimulationSettings.reproduceChancePercent) {
+        int chance = SimulationSettings.reproduceChancePercent;
+        if (!eatsPlants() && foodScore(location) > 0) {
+            chance = Math.max(chance, SimulationSettings.predatorReproduceChancePercent);
+        }
+        if (ThreadLocalRandom.current().nextInt(100) >= chance) {
             return;
         }
         int room = maxPerCell - mates;
@@ -74,45 +78,28 @@ public abstract class Animal {
         if (!alive || speed <= 0 || location == null) {
             return;
         }
-        if (!isHungry()) {
-            if (ThreadLocalRandom.current().nextInt(100) < 25) {
+        if (eatsPlants()) {
+            chooseNearbyFood();
+            return;
+        }
+        if (isHungry()) {
+            Location food = nearestFood();
+            if (food != null) {
+                stepToward(food);
+            } else if (foodScore(location) == 0) {
                 wander();
             }
             return;
         }
-        Direction bestDirection = null;
-        int bestDistance = 0;
-        double bestScore = foodScore(location);
-        for (Direction direction : Direction.values()) {
-            Location cursor = location;
-            for (int step = 1; step <= speed; step++) {
-                Location next = cursor.getIsland().neighbor(cursor, direction);
-                if (next == null) {
-                    break;
-                }
-                cursor = next;
-                double score = foodScore(next);
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestDirection = direction;
-                    bestDistance = step;
-                }
+        if (isReadyToBreed() && location.count(getClass()) < 2) {
+            Location mate = nearestMate();
+            if (mate != null) {
+                stepToward(mate);
+                return;
             }
         }
-        if (bestDirection == null) {
+        if (ThreadLocalRandom.current().nextInt(100) < 25) {
             wander();
-            return;
-        }
-        Location cursor = location;
-        for (int step = 0; step < bestDistance; step++) {
-            Location next = cursor.getIsland().neighbor(cursor, bestDirection);
-            if (next == null) {
-                break;
-            }
-            cursor = next;
-        }
-        if (cursor != location) {
-            destination = cursor;
         }
     }
 
@@ -154,17 +141,14 @@ public abstract class Animal {
         List<Animal> neighbors = location.snapshot();
         Collections.shuffle(neighbors, ThreadLocalRandom.current());
         for (Animal prey : neighbors) {
-            if (!alive || !isHungry()) {
+            if (!alive || isFull()) {
                 return;
             }
             if (prey == this || !prey.isAlive()) {
                 continue;
             }
             int chance = chanceToCatch(prey);
-            if (chance <= 0) {
-                continue;
-            }
-            if (ThreadLocalRandom.current().nextInt(100) >= chance) {
+            if (chance <= 0 || ThreadLocalRandom.current().nextInt(100) >= chance) {
                 continue;
             }
             double gain = Math.min(foodRequired - satiety, prey.getWeight());
@@ -245,6 +229,154 @@ public abstract class Animal {
         this.location = location;
     }
 
+    private void chooseNearbyFood() {
+        if (!isHungry()) {
+            if (ThreadLocalRandom.current().nextInt(100) < 25) {
+                wander();
+            }
+            return;
+        }
+        Direction bestDirection = null;
+        int bestDistance = 0;
+        double bestScore = foodScore(location);
+        for (Direction direction : Direction.values()) {
+            Location cursor = location;
+            for (int step = 1; step <= speed; step++) {
+                Location next = cursor.getIsland().neighbor(cursor, direction);
+                if (next == null) {
+                    break;
+                }
+                cursor = next;
+                double score = foodScore(next);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestDirection = direction;
+                    bestDistance = step;
+                }
+            }
+        }
+        if (bestDirection == null) {
+            wander();
+            return;
+        }
+        Location cursor = location;
+        for (int step = 0; step < bestDistance; step++) {
+            Location next = cursor.getIsland().neighbor(cursor, bestDirection);
+            if (next == null) {
+                break;
+            }
+            cursor = next;
+        }
+        if (cursor != location) {
+            destination = cursor;
+        }
+    }
+
+    private Location nearestFood() {
+        double here = foodScore(location);
+        Location best = null;
+        double bestScore = here;
+        int bestDistance = Integer.MAX_VALUE;
+        int radius = searchRadius();
+        int x0 = location.getX();
+        int y0 = location.getY();
+        var island = location.getIsland();
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                int distance = Math.abs(dx) + Math.abs(dy);
+                if (distance == 0 || distance > radius) {
+                    continue;
+                }
+                int x = x0 + dx;
+                int y = y0 + dy;
+                if (x < 0 || y < 0 || x >= island.getWidth() || y >= island.getHeight()) {
+                    continue;
+                }
+                Location cell = island.get(x, y);
+                double score = foodScore(cell);
+                if (score > bestScore || (best != null && score == bestScore && distance < bestDistance)) {
+                    bestScore = score;
+                    bestDistance = distance;
+                    best = cell;
+                }
+            }
+        }
+        return best;
+    }
+
+    private int searchRadius() {
+        int limit = SimulationSettings.foodSearchRadius;
+        double loss = foodRequired * SimulationSettings.hungerFraction;
+        if (loss <= 1e-9 || speed <= 0) {
+            return limit;
+        }
+        int days = (int) Math.ceil(satiety / loss);
+        if (days < 1) {
+            days = 1;
+        }
+        return Math.min(limit, speed * days);
+    }
+
+    private Location nearestMate() {
+        Location best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        int radius = SimulationSettings.foodSearchRadius;
+        int x0 = location.getX();
+        int y0 = location.getY();
+        var island = location.getIsland();
+        Class<?> type = getClass();
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                int distance = Math.abs(dx) + Math.abs(dy);
+                if (distance == 0 || distance > radius) {
+                    continue;
+                }
+                int x = x0 + dx;
+                int y = y0 + dy;
+                if (x < 0 || y < 0 || x >= island.getWidth() || y >= island.getHeight()) {
+                    continue;
+                }
+                Location cell = island.get(x, y);
+                if (cell.count(type) > 0 && distance < bestDistance) {
+                    bestDistance = distance;
+                    best = cell;
+                }
+            }
+        }
+        return best;
+    }
+
+    private void stepToward(Location target) {
+        Location cursor = walkToward(target);
+        if (cursor != location) {
+            destination = cursor;
+        }
+    }
+
+    private Location walkToward(Location target) {
+        Location cursor = location;
+        int remaining = speed;
+        while (remaining > 0 && cursor != target) {
+            int dx = target.getX() - cursor.getX();
+            int dy = target.getY() - cursor.getY();
+            Direction direction;
+            if (dx != 0 && Math.abs(dx) >= Math.abs(dy)) {
+                direction = dx > 0 ? Direction.EAST : Direction.WEST;
+            } else if (dy != 0) {
+                direction = dy > 0 ? Direction.SOUTH : Direction.NORTH;
+            } else {
+                break;
+            }
+            Location next = cursor.getIsland().neighbor(cursor, direction);
+            if (next == null) {
+                break;
+            }
+            cursor = next;
+            remaining--;
+        }
+        return cursor;
+    }
+
     private void wander() {
         Direction direction = chooseDirection();
         int steps = ThreadLocalRandom.current().nextInt(speed) + 1;
@@ -267,8 +399,9 @@ public abstract class Animal {
             score += cell.getPlants();
         }
         for (Animal animal : cell.snapshot()) {
-            if (animal != this && animal.isAlive() && chanceToEat(animal.getClass()) > 0) {
-                score += chanceToEat(animal.getClass());
+            int chance = chanceToEat(animal.getClass());
+            if (animal != this && animal.isAlive() && chance > 0) {
+                score += chance / 100.0 * Math.min(animal.getWeight(), foodRequired);
             }
         }
         return score;

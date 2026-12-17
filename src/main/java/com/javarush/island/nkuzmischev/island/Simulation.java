@@ -2,6 +2,7 @@ package com.javarush.island.nkuzmischev.island;
 
 import com.javarush.island.nkuzmischev.config.SimulationSettings;
 import com.javarush.island.nkuzmischev.model.animal.Animal;
+import com.javarush.island.nkuzmischev.model.animal.Herbivore;
 import com.javarush.island.nkuzmischev.model.plant.Plant;
 import com.javarush.island.nkuzmischev.view.SpaceBar;
 import com.javarush.island.nkuzmischev.view.StatisticsPrinter;
@@ -104,7 +105,9 @@ public class Simulation {
     }
 
     private void runDay() {
-        runPhase(this::chooseMoves);
+        runPhase(location -> chooseMoves(location, true));
+        applyMoves();
+        runPhase(location -> chooseMoves(location, false));
         applyMoves();
         runPhase(this::feed);
         runPhase(this::starve);
@@ -137,9 +140,9 @@ public class Simulation {
         }
     }
 
-    private void chooseMoves(Location location) {
+    private void chooseMoves(Location location, boolean herbivores) {
         for (Animal animal : location.snapshot()) {
-            if (animal.isAlive()) {
+            if (animal.isAlive() && (animal instanceof Herbivore) == herbivores) {
                 animal.chooseMove();
             }
         }
