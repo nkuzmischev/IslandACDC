@@ -11,7 +11,12 @@ public abstract class Predator extends Animal {
     protected abstract Map<Class<? extends Animal>, Integer> preyChances();
 
     @Override
+    protected int chanceToEat(Class<? extends Animal> type) {
+        return preyChances().getOrDefault(type, 0);
+    }
+
+    @Override
     public void eat() {
-        eatAnimals(preyChances());
+        eatAnimals();
     }
 }

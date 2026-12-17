@@ -32,6 +32,7 @@ public final class SimulationSettings {
     public static double reproduceMinSatietyFraction = 0.5;
     public static double hungerFraction = 0.35;
     public static double initialSatietyFraction = 0.6;
+    public static double huntSatietyFraction = 0.75;
 
     public static int plantGrowthPerTick = 25;
     public static int initialPlantsMin = 80;
@@ -76,7 +77,9 @@ public final class SimulationSettings {
         if (reproduceChancePercent < 0 || reproduceChancePercent > 100) {
             throw new IllegalArgumentException("Шанс размножения должен быть от 0 до 100.");
         }
-        if (hungerFraction < 0 || hungerFraction > 1 || initialSatietyFraction < 0 || initialSatietyFraction > 1) {
+        if (hungerFraction < 0 || hungerFraction > 1
+                || initialSatietyFraction < 0 || initialSatietyFraction > 1
+                || huntSatietyFraction < 0 || huntSatietyFraction > 1) {
             throw new IllegalArgumentException("Доли сытости и голода должны быть от 0 до 1.");
         }
         if (initialPlantsMin < 0 || initialPlantsMax < initialPlantsMin || plantGrowthPerTick < 0) {

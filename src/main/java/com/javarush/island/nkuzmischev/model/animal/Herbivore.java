@@ -7,6 +7,11 @@ public abstract class Herbivore extends Animal {
     }
 
     @Override
+    protected boolean eatsPlants() {
+        return true;
+    }
+
+    @Override
     public void eat() {
         eatPlants();
     }

@@ -13,8 +13,13 @@ public class Mouse extends Herbivore {
     }
 
     @Override
+    protected int chanceToEat(Class<? extends Animal> type) {
+        return PREY.getOrDefault(type, 0);
+    }
+
+    @Override
     public void eat() {
-        eatAnimals(PREY);
+        eatAnimals();
         eatPlants();
     }
 

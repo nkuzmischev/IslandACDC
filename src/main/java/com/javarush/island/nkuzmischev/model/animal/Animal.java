@@ -7,7 +7,6 @@ import com.javarush.island.nkuzmischev.model.plant.Plant;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public abstract class Animal {
@@ -75,11 +74,38 @@ public abstract class Animal {
         if (!alive || speed <= 0 || location == null) {
             return;
         }
-        Direction direction = chooseDirection();
-        int steps = ThreadLocalRandom.current().nextInt(speed + 1);
+        if (!isHungry()) {
+            if (ThreadLocalRandom.current().nextInt(100) < 25) {
+                wander();
+            }
+            return;
+        }
+        Direction bestDirection = null;
+        int bestDistance = 0;
+        double bestScore = foodScore(location);
+        for (Direction direction : Direction.values()) {
+            Location cursor = location;
+            for (int step = 1; step <= speed; step++) {
+                Location next = cursor.getIsland().neighbor(cursor, direction);
+                if (next == null) {
+                    break;
+                }
+                cursor = next;
+                double score = foodScore(next);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestDirection = direction;
+                    bestDistance = step;
+                }
+            }
+        }
+        if (bestDirection == null) {
+            wander();
+            return;
+        }
         Location cursor = location;
-        for (int step = 0; step < steps; step++) {
-            Location next = cursor.getIsland().neighbor(cursor, direction);
+        for (int step = 0; step < bestDistance; step++) {
+            Location next = cursor.getIsland().neighbor(cursor, bestDirection);
             if (next == null) {
                 break;
             }
@@ -121,21 +147,21 @@ public abstract class Animal {
         }
     }
 
-    protected void eatAnimals(Map<Class<? extends Animal>, Integer> chances) {
-        if (!alive || isFull() || location == null || chances.isEmpty()) {
+    protected void eatAnimals() {
+        if (!alive || !isHungry() || location == null) {
             return;
         }
         List<Animal> neighbors = location.snapshot();
         Collections.shuffle(neighbors, ThreadLocalRandom.current());
         for (Animal prey : neighbors) {
-            if (!alive || isFull()) {
+            if (!alive || !isHungry()) {
                 return;
             }
             if (prey == this || !prey.isAlive()) {
                 continue;
             }
-            Integer chance = chances.get(prey.getClass());
-            if (chance == null || chance <= 0) {
+            int chance = chanceToCatch(prey);
+            if (chance <= 0) {
                 continue;
             }
             if (ThreadLocalRandom.current().nextInt(100) >= chance) {
@@ -145,6 +171,18 @@ public abstract class Animal {
             prey.die();
             increaseSatiety(gain);
         }
+    }
+
+    protected boolean eatsPlants() {
+        return false;
+    }
+
+    protected int chanceToEat(Class<? extends Animal> type) {
+        return 0;
+    }
+
+    protected boolean isHungry() {
+        return foodRequired > 0 && satiety < foodRequired * SimulationSettings.huntSatietyFraction;
     }
 
     protected void eatPlants() {
@@ -179,6 +217,10 @@ public abstract class Animal {
         return maxPerCell;
     }
 
+    public int getSpeed() {
+        return speed;
+    }
+
     public String getName() {
         return name;
     }
@@ -201,5 +243,46 @@ public abstract class Animal {
 
     public void setLocation(Location location) {
         this.location = location;
+    }
+
+    private void wander() {
+        Direction direction = chooseDirection();
+        int steps = ThreadLocalRandom.current().nextInt(speed) + 1;
+        Location cursor = location;
+        for (int step = 0; step < steps; step++) {
+            Location next = cursor.getIsland().neighbor(cursor, direction);
+            if (next == null) {
+                break;
+            }
+            cursor = next;
+        }
+        if (cursor != location) {
+            destination = cursor;
+        }
+    }
+
+    private double foodScore(Location cell) {
+        double score = 0;
+        if (eatsPlants()) {
+            score += cell.getPlants();
+        }
+        for (Animal animal : cell.snapshot()) {
+            if (animal != this && animal.isAlive() && chanceToEat(animal.getClass()) > 0) {
+                score += chanceToEat(animal.getClass());
+            }
+        }
+        return score;
+    }
+
+    private int chanceToCatch(Animal prey) {
+        int chance = chanceToEat(prey.getClass());
+        int preySpeed = prey.getSpeed();
+        if (chance <= 0 || preySpeed <= speed) {
+            return chance;
+        }
+        if (speed <= 0) {
+            return 0;
+        }
+        return chance * speed / preySpeed;
     }
 }
