@@ -23,7 +23,6 @@ import java.util.function.Supplier;
 public final class SimulationSettings {
     public static int islandWidth = 100;
     public static int islandHeight = 20;
-    public static int tickMillis = 100;
     public static int maxDays = 25;
     public static boolean stopWhenNoAnimals = true;
     public static boolean printMap = true;
@@ -68,8 +67,8 @@ public final class SimulationSettings {
         if (islandWidth < 1 || islandHeight < 1) {
             throw new IllegalArgumentException("Размер острова должен быть положительным.");
         }
-        if (tickMillis < 0 || maxDays < 1) {
-            throw new IllegalArgumentException("Длительность такта и число дней должны быть неотрицательными, дней — хотя бы один.");
+        if (maxDays < 1) {
+            throw new IllegalArgumentException("Число дней должно быть хотя бы 1.");
         }
         if (offspringPerPair < 1) {
             throw new IllegalArgumentException("Число потомков должно быть не меньше 1.");

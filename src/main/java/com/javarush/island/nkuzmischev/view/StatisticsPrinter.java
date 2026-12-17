@@ -42,6 +42,8 @@ public class StatisticsPrinter {
             }
         }
 
+        System.out.print("\u001B[H\u001B[2J");
+        System.out.flush();
         if (day == 0) {
             System.out.println("Остров " + island.getWidth() + "x" + island.getHeight()
                     + ". За день животные перемещаются, едят, голодают и размножаются, затем растут растения.");

@@ -3,6 +3,7 @@ package com.javarush.island.nkuzmischev.island;
 import com.javarush.island.nkuzmischev.config.SimulationSettings;
 import com.javarush.island.nkuzmischev.model.animal.Animal;
 import com.javarush.island.nkuzmischev.model.plant.Plant;
+import com.javarush.island.nkuzmischev.view.SpaceBar;
 import com.javarush.island.nkuzmischev.view.StatisticsPrinter;
 
 import java.util.ArrayList;
@@ -10,13 +11,10 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,9 +23,7 @@ import java.util.function.Consumer;
 public class Simulation {
     private final Island island;
     private final StatisticsPrinter statistics = new StatisticsPrinter();
-    private final CountDownLatch finished = new CountDownLatch(1);
     private final AtomicBoolean stopped = new AtomicBoolean();
-    private ScheduledExecutorService scheduler;
     private ExecutorService workers;
     private int day;
 
@@ -62,43 +58,48 @@ public class Simulation {
         AtomicInteger sequence = new AtomicInteger();
         workers = Executors.newFixedThreadPool(Math.max(1, Runtime.getRuntime().availableProcessors()),
                 task -> new Thread(task, "island-worker-" + sequence.incrementAndGet()));
-        scheduler = Executors.newSingleThreadScheduledExecutor(task -> new Thread(task, "island-clock"));
-        try {
-            scheduler.scheduleWithFixedDelay(this::safeTick, 0, SimulationSettings.tickMillis, TimeUnit.MILLISECONDS);
-            finished.await();
+        try (SpaceBar keys = new SpaceBar()) {
+            statistics.print(island, 0);
+            day = 1;
+            while (!stopped.get()) {
+                System.out.println(keys.hint());
+                System.out.flush();
+                if (!keys.awaitSpace()) {
+                    stop("Симуляция прервана.");
+                    break;
+                }
+                if (!advanceDay()) {
+                    break;
+                }
+            }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             stop("Симуляция прервана.");
         } finally {
-            scheduler.shutdownNow();
-            workers.shutdownNow();
+            if (workers != null) {
+                workers.shutdownNow();
+            }
         }
     }
 
-    private void safeTick() {
-        if (stopped.get()) {
-            return;
-        }
+    private boolean advanceDay() {
         try {
-            if (day == 0) {
-                statistics.print(island, 0);
-                day = 1;
-                return;
-            }
             runDay();
             int animals = statistics.print(island, day);
             if (SimulationSettings.stopWhenNoAnimals && animals == 0) {
                 stop("Все животные погибли. Симуляция остановлена.");
-                return;
+                return false;
             }
             if (day >= SimulationSettings.maxDays) {
                 stop("Достигнут лимит дней: " + SimulationSettings.maxDays + ".");
-                return;
+                return false;
             }
             day++;
+            return true;
         } catch (RuntimeException exception) {
             exception.printStackTrace();
             stop("Симуляция остановлена из-за ошибки.");
+            return false;
         }
     }
 
@@ -189,6 +190,5 @@ public class Simulation {
             return;
         }
         System.out.println(reason);
-        finished.countDown();
     }
 }
