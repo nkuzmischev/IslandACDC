@@ -39,6 +39,8 @@ public final class SimulationSettings {
     public static int plantGrowthPerTick = 25;
     public static int initialPlantsMin = 80;
     public static int initialPlantsMax = 160;
+    public static int waterline = 16;
+    public static String weather = "calm";
 
     private SimulationSettings() {
     }

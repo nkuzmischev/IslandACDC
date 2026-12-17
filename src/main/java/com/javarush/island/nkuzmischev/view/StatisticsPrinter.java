@@ -44,7 +44,7 @@ public class StatisticsPrinter {
 
         System.out.print("\u001B[H\u001B[2J");
         System.out.flush();
-        System.out.println(CYAN + "День " + day + ". Остров " + island.getWidth() + "x" + island.getHeight()
+        System.out.println(CYAN + "День " + day + ". " + weatherTitle() + ". Остров " + island.getWidth() + "x" + island.getHeight()
                 + ". Животных: " + animals + ". Растений: " + plants + "." + RESET);
         printLegend();
         for (Label label : labels) {
@@ -57,6 +57,14 @@ public class StatisticsPrinter {
         }
         System.out.println();
         return animals;
+    }
+
+    private String weatherTitle() {
+        return switch (SimulationSettings.weather) {
+            case "drought" -> "Засуха";
+            case "flood" -> "Наводнение";
+            default -> "Ясно";
+        };
     }
 
     private void printLegend() {

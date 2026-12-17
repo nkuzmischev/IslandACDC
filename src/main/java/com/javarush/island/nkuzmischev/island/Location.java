@@ -13,6 +13,7 @@ public class Location {
     private final int id;
     private final List<Animal> animals = new ArrayList<>();
     private int plants;
+    private int elevation;
 
     Location(Island island, int x, int y, int width) {
         this.island = island;
@@ -38,6 +39,16 @@ public class Location {
         if (animal.getLocation() == this) {
             animal.setLocation(null);
         }
+    }
+
+    public synchronized void clear() {
+        for (Animal animal : animals) {
+            if (animal.getLocation() == this) {
+                animal.setLocation(null);
+            }
+        }
+        animals.clear();
+        plants = 0;
     }
 
     public void transfer(Animal animal, Location destination) {
@@ -67,6 +78,14 @@ public class Location {
 
     public synchronized int count(Class<?> type) {
         return countOf(type);
+    }
+
+    public int getElevation() {
+        return elevation;
+    }
+
+    void setElevation(int elevation) {
+        this.elevation = Math.max(0, Math.min(100, elevation));
     }
 
     public synchronized int getPlants() {

@@ -27,4 +27,9 @@ public class Duck extends Herbivore {
     public Animal spawn() {
         return new Duck();
     }
+
+    @Override
+    public boolean swims() {
+        return true;
+    }
 }

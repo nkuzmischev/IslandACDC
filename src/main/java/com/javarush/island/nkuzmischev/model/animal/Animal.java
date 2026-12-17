@@ -8,6 +8,7 @@ import com.javarush.island.nkuzmischev.model.plant.Plant;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public abstract class Animal {
     private final double weight;
@@ -17,6 +18,8 @@ public abstract class Animal {
     private final String name;
     private final String symbol;
     private final String icon;
+    private static final AtomicInteger NEXT_ID = new AtomicInteger();
+    private final int id = NEXT_ID.incrementAndGet();
 
     private double satiety;
     private boolean alive = true;
@@ -76,6 +79,10 @@ public abstract class Animal {
     public void chooseMove() {
         destination = null;
         if (!alive || speed <= 0 || location == null) {
+            return;
+        }
+        if (mustLeaveWater()) {
+            climbOut();
             return;
         }
         if (eatsPlants()) {
@@ -217,8 +224,16 @@ public abstract class Animal {
         return icon;
     }
 
+    public int getId() {
+        return id;
+    }
+
     public boolean isAlive() {
         return alive;
+    }
+
+    public boolean swims() {
+        return false;
     }
 
     public Location getLocation() {
@@ -368,7 +383,7 @@ public abstract class Animal {
                 break;
             }
             Location next = cursor.getIsland().neighbor(cursor, direction);
-            if (next == null) {
+            if (next == null || floodBlocks(cursor, next)) {
                 break;
             }
             cursor = next;
@@ -377,13 +392,56 @@ public abstract class Animal {
         return cursor;
     }
 
+    private void climbOut() {
+        Location cursor = location;
+        for (int step = 0; step < speed; step++) {
+            Location next = highestNeighbor(cursor);
+            if (next == null) {
+                break;
+            }
+            cursor = next;
+        }
+        if (cursor != location) {
+            destination = cursor;
+        }
+    }
+
+    private Location highestNeighbor(Location from) {
+        Location best = null;
+        int bestElevation = from.getElevation();
+        for (Direction direction : Direction.values()) {
+            Location next = from.getIsland().neighbor(from, direction);
+            if (next != null && next.getElevation() > bestElevation) {
+                best = next;
+                bestElevation = next.getElevation();
+            }
+        }
+        return best;
+    }
+
+    private boolean mustLeaveWater() {
+        return !swims()
+                && "flood".equals(SimulationSettings.weather)
+                && location.getElevation() < SimulationSettings.waterline;
+    }
+
+    private boolean floodBlocks(Location from, Location next) {
+        if (swims() || !"flood".equals(SimulationSettings.weather)) {
+            return false;
+        }
+        if (next.getElevation() >= SimulationSettings.waterline) {
+            return false;
+        }
+        return next.getElevation() <= from.getElevation();
+    }
+
     private void wander() {
         Direction direction = chooseDirection();
         int steps = ThreadLocalRandom.current().nextInt(speed) + 1;
         Location cursor = location;
         for (int step = 0; step < steps; step++) {
             Location next = cursor.getIsland().neighbor(cursor, direction);
-            if (next == null) {
+            if (next == null || floodBlocks(cursor, next)) {
                 break;
             }
             cursor = next;
